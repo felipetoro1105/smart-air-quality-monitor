@@ -1,5 +1,6 @@
 node_modules/
 backend/data/
+firmware/build/
 *.db
 *.db-wal
 *.db-shm

@@ -28,6 +28,9 @@ const pending = new Map();
 // What we last told the device, so we only send changes (null = resend on next chance).
 let sentStatusColor = null;
 let sentBuzzer = null;
+// Set when the device (re)connects: on its first telemetry we know its real fan
+// state and bring it in line with auto mode once (a restarted device boots with the fan off).
+let resyncFanOnTelemetry = false;
 
 function emitState() {
   bus.emit('state', getState());
@@ -151,13 +154,14 @@ function evaluateAlert(gas) {
   }
 }
 
-// When switching to auto mode, bring the fan in line with the current alert state.
-function applyAutoMode() {
+// Bring the fan in line with the current alert state (used when switching to auto mode
+// and when the device reconnects). `why` explains the trigger in the event detail.
+function applyAutoMode(why = 'auto mode enabled') {
   if (state.mode !== 'auto' || fanCommandPending()) return;
   if (state.alertActive && !state.fan) {
-    sendCommand({ action: 'fan_on', eventType: 'fan_on_auto', detail: { reason: 'auto mode enabled during alert' } });
+    sendCommand({ action: 'fan_on', eventType: 'fan_on_auto', detail: { reason: `${why}, alert active` } });
   } else if (!state.alertActive && state.fan) {
-    sendCommand({ action: 'fan_off', eventType: 'fan_off_auto', detail: { reason: 'auto mode enabled, air normal' } });
+    sendCommand({ action: 'fan_off', eventType: 'fan_off_auto', detail: { reason: `${why}, air normal` } });
   }
 }
 
@@ -171,6 +175,7 @@ function setDeviceOnline(online, reason) {
     state.lastSeen = Date.now();
     sentStatusColor = null; // a freshly started device has its LEDs off: resend everything
     sentBuzzer = null;
+    resyncFanOnTelemetry = true;
     logEvent({ type: 'device_online', source: 'device', outcome: 'info', detail: { reason } });
     syncStatusLeds();
     syncBuzzer();
@@ -215,8 +220,16 @@ function handleTelemetry(msg) {
   state.lastSeen = Date.now();
   setDeviceOnline(true, 'telemetry received');
 
+  const alertWasActive = state.alertActive;
   evaluateAlert(reading.gas);
   syncStatusLeds();
+
+  // First telemetry after a (re)connect: if the alert state did not change just now
+  // (that case already sent a command), make the fan match auto mode.
+  if (resyncFanOnTelemetry) {
+    resyncFanOnTelemetry = false;
+    if (state.alertActive === alertWasActive) applyAutoMode('device reconnected');
+  }
 
   bus.emit('reading', reading);
   emitState();

@@ -101,7 +101,7 @@ void publishTelemetry() {
   char buf[128];
   serializeJson(doc, buf);
   mqtt.publish(T_TELEMETRY, buf);
-  Serial.printf("raw %d -> %s\n", raw, buf);
+  Serial.printf("raw %d -> %s\r\n", raw, buf);
 }
 
 // A command arrived from the backend: execute it and acknowledge it.
@@ -127,7 +127,7 @@ void onMessage(char* topic, byte* payload, unsigned int length) {
   char buf[128];
   serializeJson(ack, buf);
   mqtt.publish(T_ACK, buf);
-  Serial.printf("cmd %s -> ack %s\n", action, ok ? "ok" : "error");
+  Serial.printf("cmd %s -> ack %s\r\n", action, ok ? "ok" : "error");
 }
 
 void connectMqtt() {
@@ -139,7 +139,7 @@ void connectMqtt() {
     mqtt.publish(T_STATUS, "online", true);
     mqtt.subscribe(T_CMD);
   } else {
-    Serial.printf("failed (state %d), retrying\n", mqtt.state());
+    Serial.printf("failed (state %d), retrying\r\n", mqtt.state());
   }
 }
 
@@ -154,7 +154,7 @@ void checkButton() {
       setFan(!fanOn);
       mqtt.publish(T_EVENT, "{\"type\":\"button_pressed\"}");
       publishTelemetry();  // report the new fan state right away
-      Serial.printf("button -> fan %s\n", fanOn ? "ON" : "off");
+      Serial.printf("button -> fan %s\r\n", fanOn ? "ON" : "off");
     }
   }
 }

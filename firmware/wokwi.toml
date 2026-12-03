@@ -1,0 +1,7 @@
+# Wokwi for VS Code: which firmware to simulate (paths relative to this file).
+# Build it first with:  .\firmware\build.ps1
+# Then in VS Code: F1 > "Wokwi: Select Config File" > firmware/wokwi.toml, then F1 > "Wokwi: Start Simulator".
+[wokwi]
+version = 1
+firmware = 'build/sketch.ino.bin'
+elf = 'build/sketch.ino.elf'
