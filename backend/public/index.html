@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Air Quality Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Smart Air Quality Monitor</h1>
+      <p class="sub">Wokwi ESP32 &rarr; MQTT &rarr; Node.js backend &rarr; this dashboard</p>
+    </div>
+    <div class="pills">
+      <span class="pill" id="pill-device"><span class="dot"></span><span class="txt">Device: …</span></span>
+      <span class="pill" id="pill-broker"><span class="dot"></span><span class="txt">Broker: …</span></span>
+      <span class="pill" id="pill-stream"><span class="dot"></span><span class="txt">Live: …</span></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. Live status -->
+    <section class="tiles" aria-label="Live status">
+      <div class="tile hero">
+        <div class="tile-label">Gas index</div>
+        <div class="tile-value"><span id="v-gas">–</span><span class="unit">%</span></div>
+        <div class="gauge" aria-hidden="true">
+          <div class="gauge-fill" id="gauge-fill"></div>
+          <div class="gauge-mark" id="gauge-mark"></div>
+        </div>
+        <div class="tile-foot" id="v-gas-foot">threshold –</div>
+      </div>
+      <div class="tile">
+        <div class="tile-label">Temperature</div>
+        <div class="tile-value"><span id="v-temp">–</span><span class="unit">°C</span></div>
+      </div>
+      <div class="tile">
+        <div class="tile-label">Humidity</div>
+        <div class="tile-value"><span id="v-hum">–</span><span class="unit">%</span></div>
+      </div>
+      <div class="tile" id="tile-air">
+        <div class="tile-label">Air status</div>
+        <div class="tile-value status-value"><span class="status-icon" id="air-icon">?</span><span id="v-air">–</span></div>
+        <div class="tile-foot" id="v-alert">–</div>
+      </div>
+      <div class="tile" id="tile-fan">
+        <div class="tile-label">Fan</div>
+        <div class="tile-value"><span id="v-fan">–</span></div>
+        <div class="tile-foot" id="v-mode">mode –</div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <!-- 2. Controls -->
+      <section class="card" aria-labelledby="h-controls">
+        <h2 id="h-controls">Controls</h2>
+
+        <div class="control">
+          <div class="control-label">Mode</div>
+          <div class="segmented" role="group" aria-label="Mode">
+            <button data-mode="auto" id="btn-auto">Auto</button>
+            <button data-mode="manual" id="btn-manual">Manual</button>
+          </div>
+          <div class="result" id="res-mode"></div>
+        </div>
+
+        <div class="control">
+          <div class="control-label">Fan</div>
+          <div class="btn-row">
+            <button class="btn" id="btn-fan-on">Fan on</button>
+            <button class="btn" id="btn-fan-off">Fan off</button>
+          </div>
+          <div class="hint" id="fan-hint">In auto mode the backend controls the fan.</div>
+          <div class="result" id="res-fan"></div>
+        </div>
+
+        <div class="control">
+          <div class="control-label">Threshold <span class="control-value" id="thr-value">–</span></div>
+          <input type="range" id="thr" min="10" max="95" step="1" aria-label="Alert threshold">
+          <div class="hint">Alert starts above the threshold and clears <span id="hyst">10</span> points below it.</div>
+          <div class="result" id="res-thr"></div>
+        </div>
+
+        <div class="control">
+          <div class="control-label">Alarm</div>
+          <button class="btn" id="btn-silence">Silence alarm</button>
+          <div class="result" id="res-silence"></div>
+        </div>
+      </section>
+
+      <!-- Gas trend chart -->
+      <section class="card" aria-labelledby="h-trend">
+        <div class="card-head">
+          <h2 id="h-trend">Gas index trend</h2>
+          <div class="segmented small" role="group" aria-label="Time range" id="range">
+            <button data-min="15">15 min</button>
+            <button data-min="60" class="on">1 h</button>
+            <button data-min="360">6 h</button>
+          </div>
+        </div>
+        <div class="chart-box tall"><canvas id="chart-gas" aria-label="Gas index over time with threshold line"></canvas></div>
+      </section>
+    </div>
+
+    <!-- 4. Statistics -->
+    <section class="card" aria-labelledby="h-stats">
+      <h2 id="h-stats">Statistics</h2>
+      <div class="stats">
+        <div class="stat"><div class="stat-value" id="s-total">–</div><div class="stat-label">Total events</div></div>
+        <div class="stat"><div class="stat-value" id="s-success">–</div><div class="stat-label"><span class="badge-dot good"></span>Successful commands</div></div>
+        <div class="stat"><div class="stat-value" id="s-failed">–</div><div class="stat-label"><span class="badge-dot critical"></span>Failed commands</div></div>
+        <div class="stat"><div class="stat-value" id="s-rate">–</div><div class="stat-label">Command success rate</div></div>
+        <div class="stat"><div class="stat-value" id="s-alerts">–</div><div class="stat-label">Alerts (24 h)</div></div>
+        <div class="stat"><div class="stat-value" id="s-bad">–</div><div class="stat-label">Minutes of bad air (24 h)</div></div>
+        <div class="stat"><div class="stat-value" id="s-avg">–</div><div class="stat-label">Avg gas / temp / hum (1 h)</div></div>
+      </div>
+      <div class="grid-2 inner">
+        <div>
+          <h3>Events per hour (last 12 h), by outcome</h3>
+          <div class="chart-box"><canvas id="chart-hourly" aria-label="Events per hour by outcome"></canvas></div>
+        </div>
+        <div>
+          <h3>Alerts per day (last 7 days)</h3>
+          <div class="chart-box"><canvas id="chart-daily" aria-label="Alerts per day"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Action history -->
+    <section class="card" aria-labelledby="h-history">
+      <div class="card-head">
+        <h2 id="h-history">Action history</h2>
+        <div class="filters">
+          <label>Type
+            <select id="f-type">
+              <option value="">All types</option>
+            </select>
+          </label>
+          <label>Outcome
+            <select id="f-outcome">
+              <option value="">All outcomes</option>
+              <option value="success">Success</option>
+              <option value="failed">Failed</option>
+              <option value="info">Info</option>
+              <option value="pending">Pending</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Type</th><th>Source</th><th>Outcome</th><th>Detail</th></tr>
+          </thead>
+          <tbody id="history"></tbody>
+        </table>
+        <p class="empty" id="history-empty" hidden>No events match these filters yet.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
