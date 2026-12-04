@@ -282,4 +282,4 @@ docs/screenshots/   Screenshots used in this README
 
 ## Repository
 
-GitHub: *link added after the repository is created*
+GitHub: <https://github.com/felipetoro1105/smart-air-quality-monitor>
